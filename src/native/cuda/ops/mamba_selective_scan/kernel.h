@@ -130,20 +130,17 @@ __global__ void Decode16(T* out, const T* x, const T* dt, const T* b,
   const float xt = Caster<Dev>::template Cast<float>(x[x_index]);
   const float delta_raw = Caster<Dev>::template Cast<float>(dt[x_index]) +
                           Caster<Dev>::template Cast<float>(bias[channel]);
-  const float delta = delta_raw > 20.0f
-                          ? delta_raw
-                          : log1pf(expf(delta_raw));
+  const float delta = delta_raw > 20.0f ? delta_raw : log1pf(expf(delta_raw));
   const std::size_t state_index_flat = linear * 16u + state_index;
   const float a_value = Caster<Dev>::template Cast<float>(
       a_or_a_log[channel * 16u + state_index]);
   const float a = PrecomputedA ? a_value : -expf(a_value);
   const float discrete_a = expf(a * delta);
-  const float bn = Caster<Dev>::template Cast<float>(
-      b[batch * 16u + state_index]);
-  const float cn = Caster<Dev>::template Cast<float>(
-      c[batch * 16u + state_index]);
-  const float updated = discrete_a * state[state_index_flat] +
-                        delta * bn * xt;
+  const float bn =
+      Caster<Dev>::template Cast<float>(b[batch * 16u + state_index]);
+  const float cn =
+      Caster<Dev>::template Cast<float>(c[batch * 16u + state_index]);
+  const float updated = discrete_a * state[state_index_flat] + delta * bn * xt;
   state[state_index_flat] = updated;
 
   float partial = updated * cn;
@@ -153,8 +150,8 @@ __global__ void Decode16(T* out, const T* x, const T* dt, const T* b,
   if (state_index == 0) {
     const float d_value = Caster<Dev>::template Cast<float>(d[channel]);
     const float gate_value = Caster<Dev>::template Cast<float>(gate[x_index]);
-    const float y = (partial + xt * d_value) *
-                    (gate_value / (1.0f + expf(-gate_value)));
+    const float y =
+        (partial + xt * d_value) * (gate_value / (1.0f + expf(-gate_value)));
     out[x_index] = Caster<Dev>::template Cast<T>(y);
   }
 }
@@ -209,21 +206,27 @@ class CudaMambaSelectiveScan : public MambaSelectiveScan {
     if constexpr (WarpTimeScan) {
       if (dtype_ == DataType::kFloat32 && layout_.batch == 1 &&
           layout_.states == 16 && layout_.length > 1 &&
-          layout_.channels <= 65535 &&
-          layout_.strides[0][1] == 1 &&
-          layout_.strides[0][2] == static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.channels <= 65535 && layout_.strides[0][1] == 1 &&
+          layout_.strides[0][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
           layout_.strides[1][1] == 1 &&
-          layout_.strides[1][2] == static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.strides[1][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
           layout_.strides[2][1] == 1 &&
-          layout_.strides[2][2] == static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.strides[2][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
           layout_.strides[3][1] == 1 &&
-          layout_.strides[3][2] == static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.strides[3][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
           layout_.strides[4][1] == 1 &&
-          layout_.strides[4][2] == static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.strides[4][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
           layout_.strides[5][1] == 1 && layout_.strides[6][0] == 1 &&
           layout_.strides[7][1] == 1 &&
-          layout_.strides[7][2] == static_cast<std::ptrdiff_t>(layout_.length) && layout_.strides[8][0] == 1 &&
-          layout_.strides[9][1] == 16 && layout_.strides[9][2] == 1) {
+          layout_.strides[7][2] ==
+              static_cast<std::ptrdiff_t>(layout_.length) &&
+          layout_.strides[8][0] == 1 && layout_.strides[9][1] == 16 &&
+          layout_.strides[9][2] == 1) {
         Backend::LaunchWarpScan(out, x, dt, b, c, a_log, d, gate, dt_bias,
                                 state, layout_, stream_);
         return;
@@ -245,7 +248,8 @@ class CudaMambaSelectiveScan : public MambaSelectiveScan {
                 const char* direct_a =
                     std::getenv("INFINIOPS_PHASE7_PRECOMPUTED_A");
                 const bool use_precomputed_a = direct_a != nullptr &&
-                    direct_a[0] == '1' && direct_a[1] == '\0';
+                                               direct_a[0] == '1' &&
+                                               direct_a[1] == '\0';
                 if (use_precomputed_a) {
                   mamba_scan_detail::Decode16<Backend::kDeviceType, T, P, true>
                       <<<blocks, 256, 0, stream>>>(
@@ -284,32 +288,30 @@ class CudaMambaSelectiveScan : public MambaSelectiveScan {
               const dim3 blocks(static_cast<unsigned>((count + 255) / 256));
               if (layout_.contiguous)
                 mamba_scan_detail::Scan<Backend::kDeviceType, T, P, true,
-                                        CacheALog>
-                    <<<blocks, 256, 0, stream>>>(
-                        static_cast<T*>(out.data()),
-                        static_cast<const T*>(x.data()),
-                        static_cast<const T*>(dt.data()),
-                        static_cast<const T*>(b.data()),
-                        static_cast<const T*>(c.data()),
-                        static_cast<const P*>(a_log.data()),
-                        static_cast<const P*>(d.data()),
-                        static_cast<const T*>(gate.data()),
-                        static_cast<const T*>(dt_bias.data()),
-                        static_cast<float*>(state.data()), layout_, first);
+                                        CacheALog><<<blocks, 256, 0, stream>>>(
+                    static_cast<T*>(out.data()),
+                    static_cast<const T*>(x.data()),
+                    static_cast<const T*>(dt.data()),
+                    static_cast<const T*>(b.data()),
+                    static_cast<const T*>(c.data()),
+                    static_cast<const P*>(a_log.data()),
+                    static_cast<const P*>(d.data()),
+                    static_cast<const T*>(gate.data()),
+                    static_cast<const T*>(dt_bias.data()),
+                    static_cast<float*>(state.data()), layout_, first);
               else
                 mamba_scan_detail::Scan<Backend::kDeviceType, T, P, false,
-                                        CacheALog>
-                    <<<blocks, 256, 0, stream>>>(
-                        static_cast<T*>(out.data()),
-                        static_cast<const T*>(x.data()),
-                        static_cast<const T*>(dt.data()),
-                        static_cast<const T*>(b.data()),
-                        static_cast<const T*>(c.data()),
-                        static_cast<const P*>(a_log.data()),
-                        static_cast<const P*>(d.data()),
-                        static_cast<const T*>(gate.data()),
-                        static_cast<const T*>(dt_bias.data()),
-                        static_cast<float*>(state.data()), layout_, first);
+                                        CacheALog><<<blocks, 256, 0, stream>>>(
+                    static_cast<T*>(out.data()),
+                    static_cast<const T*>(x.data()),
+                    static_cast<const T*>(dt.data()),
+                    static_cast<const T*>(b.data()),
+                    static_cast<const T*>(c.data()),
+                    static_cast<const P*>(a_log.data()),
+                    static_cast<const P*>(d.data()),
+                    static_cast<const T*>(gate.data()),
+                    static_cast<const T*>(dt_bias.data()),
+                    static_cast<float*>(state.data()), layout_, first);
               Backend::CheckLaunch();
               first += count;
             }
